@@ -24,7 +24,8 @@ src/
 config/
   settings/         base.py, access.py, pokedex.py, test.py
   urls_access.py    urls_pokedex.py      (wiring, as_view injection)
-  container.py      builders that assemble a service and its client from settingstests/              access/  pokedex/  clients/  architecture/
+  container.py      builders that assemble a service and its client from settings
+tests/              access/  pokedex/  clients/  common/
 docs/               adr/  http/  glossary.md
 ```
 
