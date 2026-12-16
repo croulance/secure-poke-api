@@ -1,0 +1,36 @@
+### PokeAPI exploration requests (public, no auth). Works in PyCharm and VS Code (REST Client).
+### Docs: https://pokeapi.co/docs/v2
+
+@baseUrl = https://pokeapi.co/api/v2
+
+### All Pokemon types (the valid <type> values for the group routes)
+GET {{baseUrl}}/type
+Accept: application/json
+
+### One type, with the list of Pokemon that have it (id is in each Pokemon url)
+GET {{baseUrl}}/type/fire
+Accept: application/json
+
+### A type by numeric id
+GET {{baseUrl}}/type/10
+Accept: application/json
+
+### Pokemon list, paginated
+GET {{baseUrl}}/pokemon?limit=20&offset=0
+Accept: application/json
+
+### Pokemon by name
+GET {{baseUrl}}/pokemon/charizard
+Accept: application/json
+
+### Pokemon by id
+GET {{baseUrl}}/pokemon/6
+Accept: application/json
+
+### Pokemon with several types (check the "types" array): fire + flying
+GET {{baseUrl}}/pokemon/charizard
+Accept: application/json
+
+### Pokemon that does not exist (expect 404)
+GET {{baseUrl}}/pokemon/not-a-pokemon
+Accept: application/json
