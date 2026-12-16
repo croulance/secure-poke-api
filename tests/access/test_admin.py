@@ -19,6 +19,13 @@ def test_admin_login_page_is_served() -> None:
     assert response.status_code == 200
 
 
+def test_the_admin_cannot_be_framed_by_another_site() -> None:
+    # A page that can be framed can be dressed up to trick an operator into clicking (clickjacking).
+    response = Client().get("/admin/login/")
+
+    assert response["X-Frame-Options"] == "DENY"
+
+
 @pytest.fixture
 def operator(django_user_model):
     return django_user_model.objects.create_superuser(username="operator", password="x")
