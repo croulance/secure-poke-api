@@ -24,7 +24,7 @@ services:
       POSTGRES_USER: ${POSTGRES_USER:-secure_poke_api}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-secure_poke_api}
       POSTGRES_DB: ${POSTGRES_DB:-secure_poke_api}
-    ports: ["5432:5432"]
+    ports: ["127.0.0.1:5432:5432"]
     volumes: [postgres-data:/var/lib/postgresql/data]
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
@@ -61,7 +61,7 @@ services:
       STATIC_ROOT: /tmp/staticfiles
     # collectstatic feeds WhiteNoise, which serves the admin assets even with DEBUG off.
     command: ["sh", "-c", "python manage.py collectstatic --noinput && python manage.py runserver 0.0.0.0:8000"]
-    ports: ["8001:8000"]
+    ports: ["127.0.0.1:8001:8000"]
     volumes: [".:/app"]
     depends_on:
       postgres: {condition: service_healthy}
@@ -79,7 +79,7 @@ services:
       DJANGO_SETTINGS_MODULE: config.settings.pokedex
       ACCESS_API_URL: http://access-api:8000
     command: ["python", "manage.py", "runserver", "0.0.0.0:8000"]
-    ports: ["8002:8000"]
+    ports: ["127.0.0.1:8002:8000"]
     volumes: [".:/app"]
     depends_on:
       access-api: {condition: service_healthy}

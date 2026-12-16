@@ -168,7 +168,7 @@ docs/           decisions (ADRs), glossary, ready-to-run PokeAPI requests
 - **Tokens** are DRF tokens: stored as-is in the database, one per user, with no expiry and no logout.
 - **TLS.** The APIs speak plain HTTP and tokens travel in headers. In production they belong behind a reverse proxy that terminates TLS. Behind a proxy, DRF's `NUM_PROXIES` must be set, or the login throttle sees only the proxy's address.
 - **`/admin/`** is served by the access API and has no brute-force protection. Restrict it at the proxy or by network.
-- **`docker-compose.yml` is for local development:** it runs Django's development server, mounts the source, publishes the database port and uses a default database password.
+- **`docker-compose.yml` is for local development:** it runs Django's development server, mounts the source and uses a default database password. Its ports (`5432`, `8001`, `8002`) are published on `127.0.0.1` only, so nothing is reachable from other machines.
 
 ## Not implemented yet
 
