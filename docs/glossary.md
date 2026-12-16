@@ -10,4 +10,4 @@
 | Current user | The authenticated user and the groups they belong to, as returned by `GET /api/user/me/`. | both |
 | Visible Pokemon | A Pokemon with at least one type that is in the user's groups. | pokedex |
 | Hidden Pokemon | A Pokemon the user may not see. Indistinguishable from a non-existent one (404). | pokedex |
-| Request id | Correlation id carried in the `X-Request-ID` header and in every log record. | both |
+| Request id | Correlation id planned for the `X-Request-ID` header and the log records (ADR-0004). Not built yet. | both |

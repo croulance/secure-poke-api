@@ -1,6 +1,6 @@
 # 0004. Error responses and logging
 
-- **Status:** accepted
+- **Status:** accepted. Built so far: the client-side error contract, and plain-text log lines at the critical points (an upstream that cannot answer, an unexpected crash). Still to do: JSON output and the request id.
 - **Date:** 2026-12-15
 - **Deciders:** Christopher
 - **Revision (2026-12-15):** the first draft defined a custom `{"code", "message"}` error contract and a custom exception handler. It was dropped the same day, before any code depended on it: the brief specifies no error format, and DRF's defaults already keep the properties we care about (see below).
