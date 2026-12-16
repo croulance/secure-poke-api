@@ -1,6 +1,7 @@
 """The pokedex API end to end: DRF authentication, services and clients, with respx for both
 upstreams (the access API and PokeAPI). The rules themselves are in the service tests."""
 
+import re
 from collections.abc import Callable
 
 import httpx
@@ -308,3 +309,56 @@ def test_only_get_is_allowed(
     as_user("fire")
 
     assert api.post(url).status_code == 405
+
+
+# ---- what may be asked for: an id or a name as PokeAPI spells them ----
+
+# Real Pokemon names are lowercase letters, digits and hyphens, at most 27 characters long.
+MALFORMED = [
+    "a" * 65,  # longer than any real name
+    "char%20izard",  # a space
+    "char%0Aizard",  # a newline
+    "charizard;",
+    "..",
+    "%C3%A9",  # not ASCII
+    "%3Cscript%3E",
+]
+WELL_FORMED = ["mr-mime", "Charizard", "6", "a" * 64]
+
+
+@pytest.fixture
+def pokemon_route(respx_mock: MockRouter, pokeapi_url: str):
+    """Any request for a Pokemon that reaches PokeAPI. Answers 404, and records the call."""
+    route = respx_mock.get(url__regex=rf"^{re.escape(pokeapi_url)}/pokemon/.*")
+    route.mock(return_value=httpx.Response(404))
+    return route
+
+
+@pytest.mark.parametrize("identifier", MALFORMED)
+def test_a_name_that_cannot_exist_is_a_plain_404_and_never_reaches_pokeapi(
+    api: APIClient, as_user: Callable[..., None], pokemon_route, identifier: str
+) -> None:
+    as_user("fire")
+
+    response = api.get(DETAIL_URL.format(identifier))
+
+    assert response.status_code == 404
+    assert response.json() == NOT_FOUND  # the same body as a missing or hidden Pokemon
+    assert not pokemon_route.called
+
+
+@pytest.mark.parametrize("identifier", WELL_FORMED)
+def test_a_well_formed_name_is_looked_up(
+    api: APIClient, as_user: Callable[..., None], pokemon_route, identifier: str
+) -> None:
+    as_user("fire")
+
+    api.get(DETAIL_URL.format(identifier))
+
+    assert pokemon_route.called
+
+
+def test_a_malformed_name_without_a_token_is_still_a_401(
+    respx_mock: MockRouter,
+) -> None:
+    assert APIClient().get(DETAIL_URL.format("..")).status_code == 401

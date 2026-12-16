@@ -8,7 +8,11 @@ from rest_framework.views import APIView
 from common.exceptions import UpstreamUnavailable
 from common.http import ServiceUnavailable
 from pokedex.authentication import AccessApiTokenAuthentication, current_user
-from pokedex.serializers import PokemonSerializer, PokemonSummarySerializer
+from pokedex.serializers import (
+    PokemonLookupSerializer,
+    PokemonSerializer,
+    PokemonSummarySerializer,
+)
 from pokedex.services import PokemonNotFound, PokemonService
 
 
@@ -42,5 +46,12 @@ class PokemonListView(AuthenticatedView):
 
 class PokemonDetailView(AuthenticatedView):
     def get(self, request: Request, id_or_name: str) -> Response:
-        pokemon = self.service.get_visible(current_user(request), id_or_name)
+        lookup = PokemonLookupSerializer(data={"id_or_name": id_or_name})
+        if not lookup.is_valid():
+            # A name that cannot exist is a Pokemon that does not exist: the same plain 404,
+            # without a call to PokeAPI.
+            raise NotFound
+        pokemon = self.service.get_visible(
+            current_user(request), lookup.validated_data["id_or_name"]
+        )
         return Response(PokemonSerializer(pokemon).data)

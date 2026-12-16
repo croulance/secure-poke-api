@@ -127,7 +127,7 @@ With Poetry 2.2+ and Python 3.15 on your machine instead, `task setup` installs 
 ## Rules worth knowing
 
 - **Visibility.** A Pokemon is visible if **at least one** of its types is one of the user's groups. A Pokemon with several types is listed once.
-- **A 404 on a Pokemon means "does not exist or not in your groups".** A hidden Pokemon and a missing one give the identical response, so the API reveals nothing about data a user cannot access.
+- **A 404 on a Pokemon means "does not exist or not in your groups".** A name that cannot exist (anything but letters, digits and hyphens, or longer than 64 characters) gets the same 404, and PokeAPI is not called. A hidden Pokemon and a missing one give the identical response, so the API reveals nothing about data a user cannot access.
 - **Groups.** A group is a PokeAPI type (`fire`, `flying`, ...), including `unknown`, `shadow` and `stellar`, which currently list no Pokemon. Names are normalized (trimmed, lowercase). Adding a group twice, or removing one you don't have, is not an error. Removing never calls PokeAPI, so it works even when PokeAPI is down.
 - **Upstream failures are a 503**, with the generic body `{"detail": "Service temporarily unavailable."}`. If the access API is down, `pokedex` answers 503, never 401, so a valid token is not refused because of an outage. A group whose type PokeAPI no longer knows is skipped in the list.
 - **Authentication is not cached.** `pokedex` asks the access API about the token on every request, so a deactivated user loses access on their next request.
