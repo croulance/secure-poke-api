@@ -1,0 +1,213 @@
+### SecurePokeAPI: requests for both APIs, to run against the local stack.
+### Made for the HTTP Client of PyCharm and IntelliJ: the `> {% ... %}` lines keep each token in a
+### variable. In VS Code (REST Client) those lines are ignored: paste a token into the variable by hand.
+###
+### Before you start:
+###   task docker:up:all
+###   docker compose exec access-api python manage.py migrate
+###   docker compose exec access-api python manage.py seed_demo_data --password change-me
+###
+### Run the requests from top to bottom. Each one says what it expects (`# expect <status>`).
+### The scenario users are fixed:
+###   demo-fire-flying  groups fire, flying      demo-no-groups  no group      demo-all-types  every type
+### and demo-user-001, demo-user-002, ... hold a random but repeatable set of groups.
+
+@access = http://localhost:8001
+@pokedex = http://localhost:8002
+@password = change-me
+
+### Health: access API
+# expect 200
+GET {{access}}/healthz
+
+### Health: pokemon API
+# expect 200
+GET {{pokedex}}/healthz
+
+###############################  1. LOG IN  ###############################
+
+### Log in as demo-fire-flying
+# expect 200
+POST {{access}}/api/login/
+Content-Type: application/json
+
+{"username": "demo-fire-flying", "password": "{{password}}"}
+
+> {% client.global.set("fireToken", response.body.token); %}
+
+### Log in as demo-no-groups
+# expect 200
+POST {{access}}/api/login/
+Content-Type: application/json
+
+{"username": "demo-no-groups", "password": "{{password}}"}
+
+> {% client.global.set("emptyToken", response.body.token); %}
+
+### Log in as demo-all-types
+# expect 200
+POST {{access}}/api/login/
+Content-Type: application/json
+
+{"username": "demo-all-types", "password": "{{password}}"}
+
+> {% client.global.set("allToken", response.body.token); %}
+
+### Log in as demo-user-001 (a numbered user, with random groups)
+# expect 200
+POST {{access}}/api/login/
+Content-Type: application/json
+
+{"username": "demo-user-001", "password": "{{password}}"}
+
+> {% client.global.set("userToken", response.body.token); %}
+
+### A wrong password: the same answer as an unknown user, so nothing says which names exist
+# expect 400
+POST {{access}}/api/login/
+Content-Type: application/json
+
+{"username": "demo-fire-flying", "password": "not-the-password"}
+
+### An unknown user: the identical answer
+# expect 400
+POST {{access}}/api/login/
+Content-Type: application/json
+
+{"username": "nobody", "password": "not-the-password"}
+
+###############################  2. ACCESS API  ###############################
+
+### Who am I, and which groups do I hold?
+# expect 200
+GET {{access}}/api/user/me/
+Authorization: Token {{fireToken}}
+
+### Same route without a token
+# expect 401
+GET {{access}}/api/user/me/
+
+### Same route with a token that does not exist
+# expect 401
+GET {{access}}/api/user/me/
+Authorization: Token not-a-real-token
+
+### demo-no-groups joins water (the answer is the updated user)
+# expect 200
+POST {{access}}/api/group/water/add/
+Authorization: Token {{emptyToken}}
+
+### Joining again changes nothing and is not an error
+# expect 200
+POST {{access}}/api/group/water/add/
+Authorization: Token {{emptyToken}}
+
+### The type name is case-insensitive: stored as "fire"
+# expect 200
+POST {{access}}/api/group/FIRE/add/
+Authorization: Token {{emptyToken}}
+
+### Not a PokeAPI type: a plain 404, nothing stored
+# expect 404
+POST {{access}}/api/group/banana/add/
+Authorization: Token {{emptyToken}}
+
+### Leave water
+# expect 200
+POST {{access}}/api/group/water/remove/
+Authorization: Token {{emptyToken}}
+
+### Leave fire
+# expect 200
+POST {{access}}/api/group/fire/remove/
+Authorization: Token {{emptyToken}}
+
+### Leaving a group you do not hold is not an error: demo-no-groups holds none again
+# expect 200
+POST {{access}}/api/group/water/remove/
+Authorization: Token {{emptyToken}}
+
+### Joining a group needs a token
+# expect 401
+POST {{access}}/api/group/fire/add/
+
+### Only POST is allowed on the group routes
+# expect 405
+GET {{access}}/api/group/fire/add/
+Authorization: Token {{emptyToken}}
+
+###############################  3. POKEMON API  ###############################
+
+### Visible Pokemon of demo-fire-flying: id and name only, sorted, each Pokemon once
+# expect 200
+GET {{pokedex}}/api/pokemon/
+Authorization: Token {{fireToken}}
+
+### demo-no-groups sees nothing: []
+# expect 200
+GET {{pokedex}}/api/pokemon/
+Authorization: Token {{emptyToken}}
+
+### demo-all-types sees every Pokemon
+# expect 200
+GET {{pokedex}}/api/pokemon/
+Authorization: Token {{allToken}}
+
+### A numbered user sees the Pokemon of their random groups
+# expect 200
+GET {{pokedex}}/api/pokemon/
+Authorization: Token {{userToken}}
+
+### Charizard is fire and flying: visible to demo-fire-flying
+# expect 200
+GET {{pokedex}}/api/pokemon/charizard/
+Authorization: Token {{fireToken}}
+
+### The same Pokemon by id
+# expect 200
+GET {{pokedex}}/api/pokemon/6/
+Authorization: Token {{fireToken}}
+
+### Another spelling of the name
+# expect 200
+GET {{pokedex}}/api/pokemon/Charizard/
+Authorization: Token {{fireToken}}
+
+### Bulbasaur is grass and poison: hidden from demo-fire-flying
+# expect 404
+GET {{pokedex}}/api/pokemon/bulbasaur/
+Authorization: Token {{fireToken}}
+
+### A Pokemon that does not exist: the identical 404, so nothing tells hidden from missing
+# expect 404
+GET {{pokedex}}/api/pokemon/missingno/
+Authorization: Token {{fireToken}}
+
+### A name that cannot exist (a space): the same 404, and PokeAPI is not called
+# expect 404
+GET {{pokedex}}/api/pokemon/char%20izard/
+Authorization: Token {{fireToken}}
+
+### demo-all-types may see Bulbasaur
+# expect 200
+GET {{pokedex}}/api/pokemon/bulbasaur/
+Authorization: Token {{allToken}}
+
+### demo-no-groups may see nothing, not even Charizard
+# expect 404
+GET {{pokedex}}/api/pokemon/charizard/
+Authorization: Token {{emptyToken}}
+
+### The pokemon API needs a token too
+# expect 401
+GET {{pokedex}}/api/pokemon/
+
+### A token the access API does not know
+# expect 401
+GET {{pokedex}}/api/pokemon/charizard/
+Authorization: Token not-a-real-token
+
+### Only GET is allowed
+# expect 405
+POST {{pokedex}}/api/pokemon/
+Authorization: Token {{fireToken}}

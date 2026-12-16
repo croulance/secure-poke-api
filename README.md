@@ -82,6 +82,30 @@ curl -s localhost:8002/api/pokemon/charizard/ -H "Authorization: Token $TOKEN"
 curl -s localhost:8002/api/pokemon/bulbasaur/ -H "Authorization: Token $TOKEN"   # {"detail": "Not found."}
 ```
 
+## Seed realistic data
+
+To test with many users, fill the access database with demo users and groups:
+
+```bash
+docker compose exec access-api python manage.py seed_demo_data --password change-me
+```
+
+It creates three **scenario users** whose groups never change, and **50 numbered users** (`demo-user-001`, `demo-user-002`, ...) who each hold a random but repeatable set of up to 5 groups, some of them none:
+
+| User | Groups |
+|---|---|
+| `demo-no-groups` | none |
+| `demo-fire-flying` | `fire`, `flying` |
+| `demo-all-types` | every type |
+| `demo-user-NNN` | random, up to `--max-groups` |
+
+- **Options:** `--users N` (default 50), `--max-groups K` (default 5), `--seed S` (default 1). 200 users take a few seconds.
+- **The password is required** and applies to every demo user. There is no default, so nothing weak is ever created by accident. `change-me` is only this README's example: use the command on a local database only.
+- **Same rules as the API.** Groups are added through the same service, so a name must be a type PokeAPI lists. It needs PokeAPI once, and stops before creating anything if PokeAPI is down.
+- **Safe to run again.** Existing users keep their password, nothing is duplicated, and raising `--users` adds users without changing the earlier ones.
+
+Then try both APIs with [`docs/http/secure-poke-api.http`](docs/http/secure-poke-api.http), made for the HTTP Client of PyCharm and IntelliJ (in VS Code's REST Client, paste the tokens by hand). Run its requests from top to bottom: each says which status it expects, and the scenario users make the answers predictable.
+
 ## Run the tests
 
 You do not need Python on your machine: the tests run in the `python` service of the compose file, which has every dev tool. They use an in-memory SQLite database and `respx` stands in for PokeAPI and the access API, so they need no network and no running API.
@@ -177,4 +201,4 @@ docs/           decisions (ADRs), glossary, ready-to-run PokeAPI requests
 
 ## More
 
-The decisions and their reasons are in [`docs/adr/`](docs/adr/), the vocabulary in [`docs/glossary.md`](docs/glossary.md), and ready-to-run PokeAPI requests in [`docs/http/pokeapi.http`](docs/http/pokeapi.http).
+The decisions and their reasons are in [`docs/adr/`](docs/adr/), the vocabulary in [`docs/glossary.md`](docs/glossary.md), and ready-to-run requests in [`docs/http/`](docs/http/): [`secure-poke-api.http`](docs/http/secure-poke-api.http) for both APIs and [`pokeapi.http`](docs/http/pokeapi.http) for PokeAPI itself.
