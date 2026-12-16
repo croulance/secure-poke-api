@@ -19,8 +19,8 @@ tasks:
     silent: true
     cmds:
       - |
-        command -v python3.15 >/dev/null || {
-          echo "python3.15 not found on PATH (see .python-version). Install it, e.g. pyenv install 3.15"
+        command -v python3.13 >/dev/null || {
+          echo "python3.13 not found on PATH (see .python-version). Install it, e.g. pyenv install 3.13"
           exit 1
         }
       - |
@@ -45,7 +45,7 @@ tasks:
     desc: Install the locked dependencies (including dev tools) into .venv
     deps: [preflight]
     cmds:
-      - poetry env use python3.15
+      - poetry env use python3.13
       - poetry install
 
   deps:lock:

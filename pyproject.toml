@@ -1,7 +1,7 @@
 [project]
 name = "secure-poke-api"
 version = "0.1.0"
-requires-python = ">=3.15,<4.0"
+requires-python = ">=3.13,<4.0"
 dependencies = [
     "django>=5.2,<6",
     "djangorestframework>=3.15",
@@ -36,7 +36,7 @@ markers = ["integration: needs real infrastructure (database)"]
 
 [tool.ruff]
 line-length = 100
-target-version = "py315"
+target-version = "py313"
 src = ["src", "."]
 extend-exclude = ["docs", "src/*/migrations"]
 
@@ -45,7 +45,7 @@ select = ["E", "F", "I", "UP", "B", "SIM"]
 
 # ADR-0001: strict typing on services and clients, lighter on views and models.
 [tool.mypy]
-python_version = "3.15"
+python_version = "3.13"
 mypy_path = "src"
 explicit_package_bases = true
 check_untyped_defs = true

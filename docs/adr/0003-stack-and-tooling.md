@@ -5,7 +5,7 @@
 - **Deciders:** Christopher
 
 ## Decision
-- Python (default 3.15, pinned in `.python-version` and `pyproject.toml`; also the Dockerfile)
+- Python (default 3.13, pinned in `.python-version` and `pyproject.toml`; also the Dockerfile). 3.13 is the newest release that Django 5.2 officially supports and that reviewers are likely to have installed; the project was first pinned to 3.15, which Django 5.2 does not list.
 - Django + Django REST Framework (required by the brief); Django ORM and migrations
 - pytest; ruff; mypy (strict on services and clients); import-linter (light contract, see ADR-0001)
 - Poetry with `poetry.lock`

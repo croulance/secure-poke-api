@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1.7
-ARG PYTHON_VERSION=3.15
+ARG PYTHON_VERSION=3.13
 
 # ---- dependency builders (venv lives outside /app so the dev bind mount .:/app cannot hide it)
 FROM python:${PYTHON_VERSION}-slim AS builder-base

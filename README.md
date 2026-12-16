@@ -97,7 +97,7 @@ docker compose run --rm --no-deps python sh -c \
   "ruff check . && ruff format --check . && mypy src clients common config tests && lint-imports && pytest -q"
 ```
 
-With Poetry 2.2+ and Python 3.15 on your machine instead, `task setup` installs the dependencies, then `task test` runs the tests and `task check` runs everything, including the migration check and the dependency audit.
+With Poetry 2.2+ and Python 3.13 on your machine instead, `task setup` installs the dependencies, then `task test` runs the tests and `task check` runs everything, including the migration check and the dependency audit.
 
 ## Troubleshooting
 

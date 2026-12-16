@@ -5,6 +5,8 @@ The two deployables share this module, but each one's settings install only its 
 top: importing them in the pokedex process would fail on `access.models`.
 """
 
+from __future__ import annotations
+
 from typing import TYPE_CHECKING
 
 from django.conf import settings
