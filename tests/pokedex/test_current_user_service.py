@@ -1,5 +1,7 @@
 """CurrentUserService.authenticate: who is calling, according to a fake access API."""
 
+import logging
+
 import pytest
 
 from clients.access import AccessClient, AccessInvalidToken, AccessUnavailable, CurrentUser
@@ -85,3 +87,28 @@ def test_nothing_is_cached() -> None:
     service.authenticate(TOKEN)
 
     assert access.tokens == [TOKEN, TOKEN]
+
+
+def test_an_unavailable_access_api_is_logged_as_an_error_without_the_token(caplog) -> None:
+    service = CurrentUserService(
+        access=FakeAccessClient(AccessUnavailable("unexpected status 500"))
+    )
+
+    with caplog.at_level(logging.WARNING), pytest.raises(UpstreamUnavailable):
+        service.authenticate(TOKEN)
+
+    [record] = caplog.records
+    assert record.levelname == "ERROR"  # every pokedex request fails while this lasts
+    assert "upstream.unavailable" in record.getMessage()
+    assert "upstream=access" in record.getMessage()
+    assert "unexpected status 500" in record.getMessage()
+    assert TOKEN not in caplog.text
+
+
+def test_nothing_is_logged_for_a_good_or_a_refused_token(caplog) -> None:
+    with caplog.at_level(logging.WARNING):
+        CurrentUserService(access=FakeAccessClient(ALICE)).authenticate(TOKEN)
+        with pytest.raises(InvalidToken):
+            CurrentUserService(access=FakeAccessClient(AccessInvalidToken())).authenticate(TOKEN)
+
+    assert caplog.records == []

@@ -1,5 +1,7 @@
 """GroupService.add / remove: the rules of group membership (ADR-0005), with a fake PokeAPI."""
 
+import logging
+
 import pytest
 
 from access.models import TypeGroup
@@ -120,3 +122,25 @@ def test_remove_only_touches_the_callers_groups(service, alice, django_user_mode
     service.remove(alice, "fire")
 
     assert names(bob) == ["fire"]
+
+
+def test_an_unavailable_pokeapi_is_logged_once_as_a_warning(alice, caplog) -> None:
+    service = GroupService(pokeapi=FakePokeApi(unavailable=True))
+
+    with caplog.at_level(logging.WARNING), pytest.raises(UpstreamUnavailable):
+        service.add(alice, "fire")
+
+    [record] = caplog.records
+    assert record.levelname == "WARNING"
+    assert "upstream.unavailable" in record.getMessage()
+    assert "upstream=pokeapi" in record.getMessage()
+
+
+def test_nothing_is_logged_when_everything_works(service, alice, caplog) -> None:
+    with caplog.at_level(logging.WARNING):
+        service.add(alice, "fire")
+        service.remove(alice, "fire")
+        with pytest.raises(UnknownType):
+            service.add(alice, "banana")
+
+    assert caplog.records == []

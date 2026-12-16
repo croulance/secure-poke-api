@@ -1,3 +1,5 @@
+import logging
+
 from clients.access import AccessClient, AccessInvalidToken, AccessUnavailable, CurrentUser
 from clients.pokeapi import (
     PokeApiClient,
@@ -7,6 +9,8 @@ from clients.pokeapi import (
     PokemonSummary,
 )
 from common.exceptions import UpstreamUnavailable
+
+logger = logging.getLogger(__name__)
 
 
 class InvalidToken(Exception):
@@ -33,6 +37,8 @@ class CurrentUserService:
         except AccessInvalidToken as e:
             raise InvalidToken from e
         except AccessUnavailable as e:
+            # An error, not a warning: every request to pokedex fails while this lasts.
+            logger.error("upstream.unavailable upstream=access reason=%s", e)
             raise UpstreamUnavailable from e
 
 
@@ -66,6 +72,7 @@ class PokemonService:
             except PokeApiNotFound:
                 continue
             except PokeApiUnavailable as e:
+                logger.warning("upstream.unavailable upstream=pokeapi reason=%s", e)
                 raise UpstreamUnavailable from e
 
         return sorted(list(pokemons), key=lambda p: p.id)
@@ -84,6 +91,7 @@ class PokemonService:
         except PokeApiNotFound as e:
             raise PokemonNotFound from e
         except PokeApiUnavailable as e:
+            logger.warning("upstream.unavailable upstream=pokeapi reason=%s", e)
             raise UpstreamUnavailable from e
         if not set(pokemon.type_names) & set(user.groups):
             raise PokemonNotFound

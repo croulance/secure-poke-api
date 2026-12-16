@@ -1,5 +1,7 @@
 """PokemonService: which Pokemon a user may see, from their groups, with a fake PokeAPI."""
 
+import logging
+
 import pytest
 
 from clients.access import CurrentUser
@@ -183,3 +185,28 @@ def test_the_name_reaches_the_client_as_it_came(service, pokeapi) -> None:
         service.get_visible(user_in("fire"), "Charizard")
 
     assert pokeapi.pokemon_calls == ["Charizard"]
+
+
+def test_an_unavailable_pokeapi_is_logged_once_per_failed_request(caplog) -> None:
+    service = PokemonService(pokeapi=FakePokeApi(unavailable=True))
+
+    with caplog.at_level(logging.WARNING):
+        with pytest.raises(UpstreamUnavailable):
+            service.list_visible(user_in("fire", "water"))  # two groups, but it stops at the first
+        with pytest.raises(UpstreamUnavailable):
+            service.get_visible(user_in("fire"), "charizard")
+
+    assert [record.levelname for record in caplog.records] == ["WARNING", "WARNING"]
+    assert all("upstream=pokeapi" in record.getMessage() for record in caplog.records)
+    assert all("upstream.unavailable" in record.getMessage() for record in caplog.records)
+
+
+def test_a_hidden_pokemon_and_a_dead_group_are_not_logged(service, caplog) -> None:
+    with caplog.at_level(logging.WARNING):
+        service.list_visible(user_in("fire", "atlantis"))  # PokeAPI no longer knows `atlantis`
+        with pytest.raises(PokemonNotFound):
+            service.get_visible(user_in("water"), "charizard")  # hidden
+        with pytest.raises(PokemonNotFound):
+            service.get_visible(user_in("fire"), "missingno")  # missing
+
+    assert caplog.records == []

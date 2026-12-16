@@ -36,6 +36,17 @@ REST_FRAMEWORK = {
     "DEFAULT_THROTTLE_RATES": {"login": "10/min"},
 }
 
+# Logging goes to stdout. Only what matters is printed (warnings and above): Django's own
+# default sends nothing anywhere when DEBUG is off, so an unexpected crash left no trace at all.
+# `httpx` logs every request at INFO, which stays below this level on purpose.
+LOGGING = {
+    "version": 1,
+    "disable_existing_loggers": False,
+    "formatters": {"plain": {"format": "%(asctime)s %(levelname)s %(name)s %(message)s"}},
+    "handlers": {"console": {"class": "logging.StreamHandler", "formatter": "plain"}},
+    "root": {"handlers": ["console"], "level": "WARNING"},
+}
+
 # Per-process cache, no extra service (ADR-0003).
 CACHES = {"default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"}}
 

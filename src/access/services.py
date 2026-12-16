@@ -1,9 +1,13 @@
+import logging
+
 from django.contrib.auth.models import User
 
 from access.models import TypeGroup
 from clients.pokeapi import PokeApiClient, PokeApiUnavailable
 from common.exceptions import UpstreamUnavailable
 from common.names import normalize_name
+
+logger = logging.getLogger(__name__)
 
 
 class UnknownType(Exception):
@@ -20,6 +24,7 @@ class GroupService:
         try:
             return type_name in self._pokeapi.get_types()
         except PokeApiUnavailable as err:
+            logger.warning("upstream.unavailable upstream=pokeapi reason=%s", err)
             raise UpstreamUnavailable("PokeAPI is unavailable") from err
 
     def groups_of(self, user: User) -> list[str]:
