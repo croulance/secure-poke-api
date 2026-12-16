@@ -20,12 +20,16 @@ class GroupService:
     def __init__(self, pokeapi: PokeApiClient) -> None:
         self._pokeapi = pokeapi
 
-    def _is_listed(self, type_name: str) -> bool:
+    def available_types(self) -> list[str]:
+        """Every type PokeAPI lists, sorted: the valid names for a group."""
         try:
-            return type_name in self._pokeapi.get_types()
+            return sorted(self._pokeapi.get_types())
         except PokeApiUnavailable as err:
             logger.warning("upstream.unavailable upstream=pokeapi reason=%s", err)
             raise UpstreamUnavailable("PokeAPI is unavailable") from err
+
+    def _is_listed(self, type_name: str) -> bool:
+        return type_name in self.available_types()
 
     def groups_of(self, user: User) -> list[str]:
         """The user's groups, sorted by name."""

@@ -144,3 +144,19 @@ def test_nothing_is_logged_when_everything_works(service, alice, caplog) -> None
             service.add(alice, "banana")
 
     assert caplog.records == []
+
+
+def test_available_types_are_every_type_pokeapi_lists_sorted(service) -> None:
+    assert service.available_types() == ["fire", "flying", "unknown", "water"]
+
+
+def test_available_types_when_pokeapi_is_down_is_an_unavailable_upstream_logged_once(
+    caplog,
+) -> None:
+    service = GroupService(pokeapi=FakePokeApi(unavailable=True))
+
+    with caplog.at_level(logging.WARNING), pytest.raises(UpstreamUnavailable):
+        service.available_types()
+
+    [record] = caplog.records
+    assert "upstream=pokeapi" in record.getMessage()
