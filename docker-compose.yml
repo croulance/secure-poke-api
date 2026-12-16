@@ -1,0 +1,93 @@
+name: secure-poke-api
+
+# Infrastructure (postgres) starts by default (`task docker:up`).
+# The two APIs are in the "app" profile: they need the application code (`task docker:up:all`).
+# One image, two deployables (ADR-0001): the settings module selects the API.
+
+x-python-env: &python-env
+  PYTHONUNBUFFERED: "1"
+  POSTGRES_HOST: postgres
+  POSTGRES_PORT: "5432"
+
+x-python: &python
+  build:
+    context: .
+    target: runtime
+  env_file: [.env]
+  profiles: [app]
+  restart: unless-stopped
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-secure_poke_api}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-secure_poke_api}
+      POSTGRES_DB: ${POSTGRES_DB:-secure_poke_api}
+    ports: ["5432:5432"]
+    volumes: [postgres-data:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  # Dev container with the test and lint tools, e.g. `docker compose run --rm python pytest`.
+  # No profile, and not started by `task docker:up`.
+  python:
+    build:
+      context: .
+      target: dev
+    # Run as the host user so files written to the bind mount (migrations, caches) stay yours.
+    user: "${HOST_UID:-1000}:${HOST_GID:-1000}"
+    env_file: [.env]
+    environment:
+      <<: *python-env
+      HOME: /tmp
+    volumes: [".:/app"]
+    command: ["sleep", "infinity"]
+    depends_on:
+      postgres: {condition: service_healthy}
+
+  # Access API: users, tokens, groups. Owns the database.
+  access-api:
+    <<: *python
+    environment:
+      <<: *python-env
+      DJANGO_SETTINGS_MODULE: config.settings.access
+      # pokedex-api reaches this service as "access-api", so that Host header must be allowed.
+      DJANGO_ALLOWED_HOSTS: localhost,127.0.0.1,access-api
+      # Outside the bind mount: the container user cannot write to the host-owned project folder.
+      STATIC_ROOT: /tmp/staticfiles
+    # collectstatic feeds WhiteNoise, which serves the admin assets even with DEBUG off.
+    command: ["sh", "-c", "python manage.py collectstatic --noinput && python manage.py runserver 0.0.0.0:8000"]
+    ports: ["8001:8000"]
+    volumes: [".:/app"]
+    depends_on:
+      postgres: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://localhost:8000/healthz')"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # Pokemon API: stateless, no database. Authenticates by calling the access API (ADR-0001).
+  pokedex-api:
+    <<: *python
+    environment:
+      PYTHONUNBUFFERED: "1"
+      DJANGO_SETTINGS_MODULE: config.settings.pokedex
+      ACCESS_API_URL: http://access-api:8000
+    command: ["python", "manage.py", "runserver", "0.0.0.0:8000"]
+    ports: ["8002:8000"]
+    volumes: [".:/app"]
+    depends_on:
+      access-api: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://localhost:8000/healthz')"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  postgres-data:

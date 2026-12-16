@@ -1,0 +1,170 @@
+version: '3'
+
+# Project command orchestrator: `task <name>`.
+
+dotenv: ['.env']
+
+# Same import path as the Docker image: apps in src/, clients/ and config/ at the root.
+env:
+  PYTHONPATH: src:.
+
+tasks:
+  default:
+    cmds:
+      - task --list
+    silent: true
+
+  preflight:
+    desc: Check that the host has the Python version and tools the project needs
+    silent: true
+    cmds:
+      - |
+        command -v python3.15 >/dev/null || {
+          echo "python3.15 not found on PATH (see .python-version). Install it, e.g. pyenv install 3.15"
+          exit 1
+        }
+      - |
+        command -v poetry >/dev/null || {
+          echo "poetry not found. Install: https://python-poetry.org/docs/#installation"
+          exit 1
+        }
+        poetry --version | python3 -c "import re,sys; v=tuple(map(int, re.search(r'(\\d+)\\.(\\d+)', sys.stdin.read()).groups())); sys.exit(0 if v >= (2, 2) else 1)" || {
+          echo "poetry >= 2.2 is required (it reads [project] and [dependency-groups]); found $(poetry --version). Upgrade: https://python-poetry.org/docs/#installation"
+          exit 1
+        }
+
+  setup:
+    desc: Install dependencies and create .env from the example
+    deps: [preflight]
+    cmds:
+      - test -f .env || cp .env.example .env
+      - sed -i "s/^HOST_UID=.*/HOST_UID=$(id -u)/; s/^HOST_GID=.*/HOST_GID=$(id -g)/" .env
+      - task: deps:install
+
+  deps:install:
+    desc: Install the locked dependencies (including dev tools) into .venv
+    deps: [preflight]
+    cmds:
+      - poetry env use python3.15
+      - poetry install
+
+  deps:lock:
+    desc: Re-resolve and pin dependencies (run after editing the dependency list)
+    deps: [preflight]
+    cmds:
+      - poetry lock
+
+  run:access:
+    desc: Run the access API dev server on host port 8001 (needs PostgreSQL, see docker:up)
+    env:
+      DJANGO_SETTINGS_MODULE: config.settings.access
+    cmds:
+      - poetry run python manage.py runserver 8001 {{.CLI_ARGS}}
+
+  run:pokedex:
+    desc: Run the pokemon API dev server on host port 8002 (needs the access API on ACCESS_API_URL)
+    env:
+      DJANGO_SETTINGS_MODULE: config.settings.pokedex
+    cmds:
+      - poetry run python manage.py runserver 8002 {{.CLI_ARGS}}
+
+  # The database belongs to the access API only (ADR-0001).
+  migrate:
+    desc: Apply the access API migrations
+    env:
+      DJANGO_SETTINGS_MODULE: config.settings.access
+    cmds:
+      - poetry run python manage.py migrate {{.CLI_ARGS}}
+
+  makemigrations:
+    desc: Generate the access API migrations
+    env:
+      DJANGO_SETTINGS_MODULE: config.settings.access
+    cmds:
+      - poetry run python manage.py makemigrations {{.CLI_ARGS}}
+
+  lint:
+    desc: Ruff lint + format check
+    cmds:
+      - poetry run ruff check .
+      - poetry run ruff format --check .
+
+  fmt:
+    desc: Auto-format and fix lint issues
+    cmds:
+      - poetry run ruff format .
+      - poetry run ruff check --fix .
+
+  types:
+    desc: Static type check
+    cmds:
+      - poetry run mypy src clients config
+
+  arch:
+    desc: Enforce the import contracts of ADR-0001 (views -> services -> clients, apps independent)
+    cmds:
+      - poetry run lint-imports
+
+  test:
+    desc: Run the test suite
+    cmds:
+      - poetry run pytest {{.CLI_ARGS}}
+
+  test:unit:
+    desc: Fast tests that need no real infrastructure
+    cmds:
+      - poetry run pytest tests -m "not integration" {{.CLI_ARGS}}
+
+  migrations:check:
+    desc: Fail if access model changes lack a migration (uses the test settings, no services needed)
+    env:
+      DJANGO_SETTINGS_MODULE: config.settings.test
+    cmds:
+      - poetry run python manage.py makemigrations --check --dry-run
+
+  audit:
+    desc: Dependency vulnerability audit
+    cmds:
+      - poetry run pip-audit
+
+  check:
+    desc: Run all checks (lint, types, architecture, tests, migrations, audit)
+    cmds:
+      - task: lint
+      - task: types
+      - task: arch
+      - task: test
+      - task: migrations:check
+      - task: audit
+
+  docker:up:
+    desc: Start the local infrastructure (PostgreSQL)
+    cmds:
+      - docker compose up -d --wait postgres
+
+  docker:up:all:
+    desc: Start PostgreSQL and both APIs (access-api on 8001, pokedex-api on 8002)
+    cmds:
+      - task: docker:up
+      - docker compose --profile app up -d --build access-api pokedex-api
+
+  docker:down:
+    desc: Stop the local stack (keeps data)
+    cmds:
+      - docker compose --profile app down
+
+  docker:reset:
+    desc: Stop the stack and DELETE all volumes (data loss)
+    prompt: This deletes the local data of PostgreSQL. Continue?
+    cmds:
+      - docker compose --profile app down -v
+
+  docker:ps:
+    desc: Show service status
+    cmds:
+      - docker compose --profile app ps
+
+  docker:logs:
+    desc: "Tail logs: task docker:logs -- access-api"
+    cmds:
+      - docker compose --profile app logs -f --tail=100 {{.CLI_ARGS}}

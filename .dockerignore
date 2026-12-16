@@ -1,0 +1,11 @@
+.git
+.idea
+.venv
+__pycache__
+*.pyc
+.env
+.mypy_cache
+.ruff_cache
+.pytest_cache
+htmlcov
+docs
