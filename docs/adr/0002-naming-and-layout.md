@@ -20,6 +20,7 @@ clients/            HTTP clients, no import from access/pokedex
   access.py         access API client (who am I, groups)
 src/
   access/           models.py serializers.py views.py urls.py services.py
+                    management/commands/seed_demo_data.py   (reviewer tool, not a feature)
   pokedex/          authentication.py views.py serializers.py urls.py services.py
 config/
   settings/         base.py, access.py, pokedex.py, test.py

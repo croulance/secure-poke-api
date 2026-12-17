@@ -8,6 +8,8 @@
 ###   docker compose exec access-api python manage.py seed_demo_data --password change-me
 ###
 ### Run the requests from top to bottom. Each one says what it expects (`# expect <status>`).
+### A full run makes 6 logins and login is limited to 10 a minute: wait a minute before running
+### the whole file again, or the logins answer 429.
 ### The scenario users are fixed:
 ###   demo-fire-flying  groups fire, flying      demo-no-groups  no group      demo-all-types  every type
 ### and demo-user-001, demo-user-002, ... hold a random but repeatable set of groups.

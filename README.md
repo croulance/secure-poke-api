@@ -46,7 +46,7 @@ docker compose exec -e DJANGO_SUPERUSER_PASSWORD=change-me access-api \
     python manage.py createsuperuser --noinput --username admin --email admin@example.com
 ```
 
-That gives you the user `admin` with the password `change-me`, for local use only. There is no sign-up route: users are created in the Django admin of the access API (<http://localhost:8001/admin/>, under *Authentication > Users*). A user's groups are edited on the same page, and unticking *Active* cuts their access immediately.
+That gives you the user `admin` with the password `change-me`, for local use only. There is no sign-up route: users are created in the Django admin of the access API (<http://localhost:8001/admin/>, under *Authentication > Users*), or in bulk with the seed command below. A user's groups are edited on the same page, and unticking *Active* cuts their access immediately.
 
 **4. Check that both APIs are up**
 
@@ -90,7 +90,7 @@ To test with many users, fill the access database with demo users and groups:
 docker compose exec access-api python manage.py seed_demo_data --password change-me
 ```
 
-It creates three **scenario users** whose groups never change, and **50 numbered users** (`demo-user-001`, `demo-user-002`, ...) who each hold a random but repeatable set of up to 5 groups, some of them none:
+It creates three **scenario users** that go back to the same groups on every run, and **50 numbered users** (`demo-user-001`, `demo-user-002`, ...) who each hold a random but repeatable set of up to 5 groups, some of them none:
 
 | User | Groups |
 |---|---|
@@ -102,7 +102,8 @@ It creates three **scenario users** whose groups never change, and **50 numbered
 - **Options:** `--users N` (default 50), `--max-groups K` (default 5), `--seed S` (default 1). 200 users take a few seconds.
 - **The password is required** and applies to every demo user. There is no default, so nothing weak is ever created by accident. `change-me` is only this README's example: use the command on a local database only.
 - **Same rules as the API.** Groups are added through the same service, so a name must be a type PokeAPI lists. It needs PokeAPI once, and stops before creating anything if PokeAPI is down.
-- **Safe to run again.** Existing users keep their password, nothing is duplicated, and raising `--users` adds users without changing the earlier ones.
+- **Safe to run again.** Existing users keep their password and nothing is duplicated. The three scenario users are reset to their groups each time, so a manual test always starts from the same state. Numbered users are only ever added to, and raising `--users` adds users without changing the earlier ones.
+- **All or nothing.** If PokeAPI fails at any point, the command stops and keeps nothing.
 
 Then try both APIs with [`docs/http/secure-poke-api.http`](docs/http/secure-poke-api.http), made for the HTTP Client of PyCharm and IntelliJ (in VS Code's REST Client, paste the tokens by hand). Run its requests from top to bottom: each says which status it expects, and the scenario users make the answers predictable.
 
@@ -198,10 +199,10 @@ Everything comes from environment variables; `.env.example` shows the shape and 
 clients/        HTTP clients (PokeAPI, access API); import nothing from the apps
 common/         rules shared by both APIs: name normalization, shared errors
 config/         settings per API, URL roots, and container.py (dependency wiring)
-src/access/     access API: models, services, views, admin
+src/access/     access API: models, services, views, admin, and the seed_demo_data command
 src/pokedex/    pokemon API: authentication, services, views
 tests/          one folder per package
-docs/           decisions (ADRs), glossary, ready-to-run PokeAPI requests
+docs/           decisions (ADRs), glossary, ready-to-run HTTP requests for both APIs
 ```
 
 `task --list` shows every shortcut; `task fmt` formats the code and fixes lint.
