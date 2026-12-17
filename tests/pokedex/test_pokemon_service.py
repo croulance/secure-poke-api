@@ -1,6 +1,7 @@
 """PokemonService: which Pokemon a user may see, from their groups, with a fake PokeAPI."""
 
 import logging
+from itertools import combinations
 
 import pytest
 
@@ -27,7 +28,12 @@ TYPE_POKEMON = {
     "flying": (PIDGEY, CHARIZARD),
     "water": (SQUIRTLE,),
 }
+# Every Pokemon listed under a type has its details here, with that type among its own, so the
+# list and the detail can be checked against each other.
 POKEMON = {
+    "charmander": Pokemon(id=4, name="charmander", height=6, weight=85, type_names=("fire",)),
+    "vulpix": Pokemon(id=37, name="vulpix", height=6, weight=99, type_names=("fire",)),
+    "pidgey": Pokemon(id=16, name="pidgey", height=3, weight=18, type_names=("normal", "flying")),
     "charizard": Pokemon(
         id=6, name="charizard", height=17, weight=905, type_names=("fire", "flying")
     ),
@@ -170,6 +176,24 @@ def test_hidden_and_missing_are_indistinguishable(service) -> None:
 
     assert type(hidden.value) is type(missing.value)
     assert hidden.value.args == missing.value.args == ()
+
+
+def test_the_list_and_the_detail_agree_on_what_a_user_may_see(service) -> None:
+    listed_somewhere = {p.name for pokemon in TYPE_POKEMON.values() for p in pokemon}
+    assert listed_somewhere <= set(POKEMON), "the fake lists a Pokemon it has no details for"
+
+    types = list(TYPE_POKEMON)
+    every_group_set = [c for n in range(len(types) + 1) for c in combinations(types, n)]
+    for groups in every_group_set:
+        user = user_in(*groups)
+        in_list = {p.id for p in service.list_visible(user)}
+        for name, pokemon in POKEMON.items():
+            try:
+                service.get_visible(user, name)
+                openable = True
+            except PokemonNotFound:
+                openable = False
+            assert openable == (pokemon.id in in_list), f"{name} for groups {groups}"
 
 
 def test_an_unavailable_pokeapi_is_an_unavailable_upstream() -> None:

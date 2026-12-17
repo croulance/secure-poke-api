@@ -1,6 +1,7 @@
 ### SecurePokeAPI: requests for both APIs, to run against the local stack.
 ### Made for the HTTP Client of PyCharm and IntelliJ: the `> {% ... %}` lines keep each token in a
-### variable. In VS Code (REST Client) those lines are ignored: paste a token into the variable by hand.
+### variable. VS Code's REST Client has no such handler lines (it chains requests with `# @name`
+### instead), so in VS Code use the curl walkthrough in the README ("Try it").
 ###
 ### Before you start:
 ###   task docker:up:all

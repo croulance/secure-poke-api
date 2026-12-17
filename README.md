@@ -105,7 +105,7 @@ It creates three **scenario users** that go back to the same groups on every run
 - **Safe to run again.** Existing users keep their password and nothing is duplicated. The three scenario users are reset to their groups each time, so a manual test always starts from the same state. Numbered users are only ever added to, and raising `--users` adds users without changing the earlier ones.
 - **All or nothing.** If PokeAPI fails at any point, the command stops and keeps nothing.
 
-Then try both APIs with [`docs/http/secure-poke-api.http`](docs/http/secure-poke-api.http), made for the HTTP Client of PyCharm and IntelliJ (in VS Code's REST Client, paste the tokens by hand). Run its requests from top to bottom: each says which status it expects, and the scenario users make the answers predictable.
+Then try both APIs with [`docs/http/secure-poke-api.http`](docs/http/secure-poke-api.http), made for the HTTP Client of PyCharm and IntelliJ (VS Code's REST Client does not support its token handlers: use the curl commands under "Try it" there). Run its requests from top to bottom: each says which status it expects, and the scenario users make the answers predictable.
 
 ## Run the tests
 
@@ -147,7 +147,7 @@ With Poetry 2.2+ and Python 3.13 on your machine instead, `task setup` installs 
 | pokedex | `GET /api/pokemon/` | Visible Pokemon, `id` and `name` only, sorted by id | 200, 401, 503 |
 | pokedex | `GET /api/pokemon/<id or name>/` | Details of a visible Pokemon | 200, 401, 404, 503 |
 
-`add` and `remove` return the updated user, in the same shape as `/api/user/me/`. Authenticated routes expect `Authorization: Token <key>`. Errors use DRF's standard body, `{"detail": "..."}`, and never name an upstream system.
+Every route ends with a `/`. Without it Django answers `301` to the same URL with the slash, and many clients resend a redirected POST as a GET. `add` and `remove` return the updated user, in the same shape as `/api/user/me/`. Authenticated routes expect `Authorization: Token <key>`. Errors use DRF's standard body, `{"detail": "..."}`, and never name an upstream system.
 
 ## Interpretation of the brief
 
