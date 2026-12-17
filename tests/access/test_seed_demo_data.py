@@ -7,6 +7,7 @@ import httpx
 import pytest
 from django.conf import settings
 from django.contrib.auth import get_user_model
+from django.core.cache import caches
 from django.core.management import call_command
 from django.core.management.base import CommandError
 from respx import MockRouter
@@ -65,6 +66,30 @@ def test_the_scenario_users_have_known_groups(pokeapi) -> None:
     assert groups("demo-no-groups") == []
     assert groups("demo-fire-flying") == ["fire", "flying"]
     assert groups("demo-all-types") == TYPES
+
+
+def test_a_scenario_user_goes_back_to_its_documented_groups(pokeapi) -> None:
+    seed(users=0)
+    for username in ("demo-fire-flying", "demo-no-groups"):
+        TypeGroup.objects.create(user=User.objects.get(username=username), type_name="water")
+    TypeGroup.objects.filter(user__username="demo-all-types", type_name="fire").delete()
+
+    seed(users=0)
+
+    assert groups("demo-fire-flying") == ["fire", "flying"]
+    assert groups("demo-no-groups") == []
+    assert groups("demo-all-types") == TYPES
+
+
+def test_numbered_users_keep_the_groups_they_were_given(pokeapi) -> None:
+    seed(users=1)
+    user = User.objects.get(username="demo-user-001")
+    TypeGroup.objects.get_or_create(user=user, type_name="water")
+    before = groups("demo-user-001")
+
+    seed(users=1)
+
+    assert groups("demo-user-001") == before
 
 
 def test_zero_random_users_leaves_only_the_scenario_users(pokeapi) -> None:
@@ -169,6 +194,14 @@ def test_the_password_is_required() -> None:
         call_command("seed_demo_data")
 
 
+@pytest.mark.parametrize("blank", ["", "   "])
+def test_a_blank_password_is_refused(pokeapi, blank) -> None:
+    with pytest.raises(CommandError, match="password"):
+        call_command("seed_demo_data", password=blank, stdout=io.StringIO())
+
+    assert User.objects.count() == 0
+
+
 @pytest.mark.parametrize("option", [{"users": -1}, {"max_groups": -1}])
 def test_negative_numbers_are_refused(pokeapi, option) -> None:
     with pytest.raises(CommandError):
@@ -187,8 +220,40 @@ def test_when_pokeapi_is_down_it_stops_before_creating_anything(respx_mock: Mock
     assert User.objects.count() == 0
 
 
+def test_a_failure_partway_through_creates_nothing(respx_mock: MockRouter, settings) -> None:
+    settings.POKEAPI_TTL = 0  # no cache: every group added asks PokeAPI again
+    caches["default"].clear()
+    base = settings.POKEAPI_BASE_URL.rstrip("/")
+    listing = httpx.Response(
+        200,
+        json={
+            "next": None,
+            "results": [{"name": n, "url": f"{base}/type/{i}/"} for i, n in enumerate(TYPES, 1)],
+        },
+    )
+    # The first lookup (the command's own) works; the one made while adding a group does not.
+    respx_mock.get(url__regex=rf"^{re.escape(base)}/type").mock(
+        side_effect=[listing, httpx.ConnectError("x")]
+    )
+
+    with pytest.raises(CommandError, match="nothing was kept"):
+        seed(users=5)
+
+    assert User.objects.count() == 0
+    assert TypeGroup.objects.count() == 0
+
+
 def test_it_tells_how_to_log_in(pokeapi) -> None:
     output = seed(users=2)
 
     assert "demo-fire-flying" in output
     assert "demo-user-001" in output
+
+
+def test_it_only_names_numbered_users_that_exist(pokeapi) -> None:
+    assert "demo-user-001" not in seed(users=0)
+
+    output = seed(users=1)
+
+    assert "demo-user-001" in output
+    assert "demo-user-002" not in output
