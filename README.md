@@ -148,6 +148,25 @@ With Poetry 2.2+ and Python 3.13 on your machine instead, `task setup` installs 
 
 `add` and `remove` return the updated user, in the same shape as `/api/user/me/`. Authenticated routes expect `Authorization: Token <key>`. Errors use DRF's standard body, `{"detail": "..."}`, and never name an upstream system.
 
+## Interpretation of the brief
+
+The brief is short, so these are the points it left open and how we read them:
+
+| The brief says | Our reading |
+|---|---|
+| `POST /api/login/` "logs the user in and returns a token" | DRF token authentication: `{"token": "..."}`, then `Authorization: Token <key>`. A wrong password, an unknown user and an inactive user all get the same `400`. The brief has no sign-up route, so users are created in the Django admin. |
+| `add`: "the available types must match the Pokemon types in the PokeAPI" | The name is checked against PokeAPI's `/type` at request time, so the list never goes stale. It includes `unknown`, `shadow` and `stellar`, and it is case-insensitive. An unknown type is a `404`. |
+| What `add` and `remove` answer | The updated user, in the same shape as `/api/user/me/`, so a client sees the result without a second call. Both are idempotent. |
+| `remove` | Not checked against PokeAPI: a user can always leave a group, even when PokeAPI is down. |
+| `GET /api/user/me/`: "the current user and groups he belongs to" | `id`, `username`, `email` and `groups` (type names, sorted). |
+| "some pokemons have multiple types, you must handle this case properly" | A Pokemon is visible if **at least one** of its types is one of the user's groups: Charizard (fire and flying) shows for a user in `fire` only. It is listed once. |
+| `GET /api/pokemon/`: "(only id and name ???)" | `id` and `name` only, sorted by id, as a plain list. No pagination, which would change the shape the brief asks for. |
+| `GET /api/pokemon/<id or name>/`: "the requested Pokemon details" | `id`, `name`, `height`, `weight` and `types`, not PokeAPI's whole payload. An id or a name, in any letter case. |
+| "the user must only be able to access pokemons with a matching type" | A hidden Pokemon is a `404` identical to a missing one, not a `403`, so the API reveals nothing about which Pokemon exist. |
+| "a separate API that will consume it" | `pokedex` is its own deployable, with no database. On every request it asks the access API who the caller is, with the caller's own token. If the access API is down it answers `503`, never `401`. |
+
+The reasons are in "Rules worth knowing" below and in [`docs/adr/`](docs/adr/).
+
 ## Rules worth knowing
 
 - **Visibility.** A Pokemon is visible if **at least one** of its types is one of the user's groups. A Pokemon with several types is listed once.
