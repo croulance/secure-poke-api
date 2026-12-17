@@ -24,7 +24,7 @@ client --token--> pokedex-api --(who is this, which groups?)--> access-api --> P
 **1. Get the code and create your `.env`**
 
 ```bash
-git clone <repo-url> && cd secure-poke-api
+git clone https://github.com/croulance/secure-poke-api.git && cd secure-poke-api
 cp .env.example .env
 sed -i "s/^HOST_UID=.*/HOST_UID=$(id -u)/; s/^HOST_GID=.*/HOST_GID=$(id -g)/" .env   # Linux; skip on macOS and Windows
 ```
